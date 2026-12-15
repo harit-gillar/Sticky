@@ -95,18 +95,25 @@ final class StickyWindows {
     }
 
     /// Shows several stickies, a beat apart so SwiftUI isn't asked to open a
-    /// pile of windows in one go.
-    func showAll(_ ids: [UUID], stagger: TimeInterval = 0.3) {
+    /// pile of windows in one go. With `onlyClosed`, stickies that already
+    /// have a window are left where they are instead of being raised.
+    func showAll(_ ids: [UUID], stagger: TimeInterval = 0.3, onlyClosed: Bool = false) {
+        let ids = onlyClosed ? ids.filter { state(of: $0) == .closed } : ids
         for (index, id) in ids.enumerated() {
             if index == 0 {
                 show(id)
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + stagger * Double(index)) { [weak self] in
-                    self?.show(id)
+                    guard let self, !onlyClosed || self.state(of: id) == .closed else { return }
+                    self.show(id)
                 }
             }
         }
     }
+
+    /// Runs once, when the first sticky window is on screen (launch uses it
+    /// to open the rest as soon as SwiftUI has put up its own windows)
+    var onFirstWindow: (() -> Void)?
 
     /// Marks a sticky as on its way to a window that already exists (an empty
     /// window adopting it), so another window can't adopt the same one.
@@ -130,6 +137,10 @@ final class StickyWindows {
         }
         transition(id, to: .open(WeakBox(window)))
         observeClose(of: window)
+        if let first = onFirstWindow {
+            onFirstWindow = nil
+            first()
+        }
         return true
     }
 

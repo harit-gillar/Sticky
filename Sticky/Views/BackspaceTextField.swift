@@ -36,7 +36,9 @@ class TaskTextField: NSTextField {
 
 /// A TextField that detects backspace on an empty field, Enter key, CMD+Enter, and arrow keys.
 struct BackspaceTextField: NSViewRepresentable {
-    @Binding var text: String
+    let text: String
+    /// Called with the field's text as the user types
+    var onTextChange: (String) -> Void
     var placeholder: String = "New task..."
     var font: NSFont = .systemFont(ofSize: 13)
     var textColor: NSColor = .labelColor
@@ -75,15 +77,15 @@ struct BackspaceTextField: NSViewRepresentable {
         context.coordinator.onMoveUp = onMoveUp
         context.coordinator.onMoveDown = onMoveDown
         context.coordinator.onFocusGranted = onFocusGranted
-        context.coordinator.textBinding = $text
+        context.coordinator.onTextChange = onTextChange
         textField.onCmdReturn = onCmdEnter
 
         if textField.stringValue != text {
             textField.stringValue = text
         }
-        textField.font = font
-        textField.textColor = textColor
-        textField.placeholderString = placeholder
+        if textField.font != font { textField.font = font }
+        if textField.textColor != textColor { textField.textColor = textColor }
+        if textField.placeholderString != placeholder { textField.placeholderString = placeholder }
 
         let currentToken = focusToken
         if let token = currentToken, token != context.coordinator.lastProcessedFocusToken {
@@ -104,6 +106,12 @@ struct BackspaceTextField: NSViewRepresentable {
     /// to fit multi-line / long-URL text instead of clipping it on one line.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: TaskTextField, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 1 else { return nil }
+        // Layout asks again and again with the same text and width; measuring
+        // text is the slow part, so repeats get the last answer.
+        let cache = context.coordinator
+        if let last = cache.lastMeasure, last.text == text, last.width == width, last.font == font {
+            return last.size
+        }
         let measured = text.isEmpty ? " " : text
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byWordWrapping
@@ -115,12 +123,14 @@ struct BackspaceTextField: NSViewRepresentable {
             with: NSSize(width: width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading]
         )
-        return CGSize(width: width, height: max(ceil(bounding.height), 18))
+        let size = CGSize(width: width, height: max(ceil(bounding.height), 18))
+        cache.lastMeasure = (text, width, font, size)
+        return size
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
-            textBinding: $text,
+            onTextChange: onTextChange,
             onBackspaceEmpty: onBackspaceEmpty,
             onSubmit: onSubmit,
             onMoveUp: onMoveUp,
@@ -130,7 +140,8 @@ struct BackspaceTextField: NSViewRepresentable {
     }
 
     class Coordinator: NSObject, NSTextFieldDelegate {
-        var textBinding: Binding<String>
+        var onTextChange: (String) -> Void
+        var lastMeasure: (text: String, width: CGFloat, font: NSFont, size: CGSize)?
         var onBackspaceEmpty: () -> Void
         var onSubmit: () -> Void
         var onMoveUp: () -> Void
@@ -138,13 +149,13 @@ struct BackspaceTextField: NSViewRepresentable {
         var onFocusGranted: () -> Void
         var lastProcessedFocusToken: UUID?
 
-        init(textBinding: Binding<String>,
+        init(onTextChange: @escaping (String) -> Void,
              onBackspaceEmpty: @escaping () -> Void,
              onSubmit: @escaping () -> Void,
              onMoveUp: @escaping () -> Void,
              onMoveDown: @escaping () -> Void,
              onFocusGranted: @escaping () -> Void) {
-            self.textBinding = textBinding
+            self.onTextChange = onTextChange
             self.onBackspaceEmpty = onBackspaceEmpty
             self.onSubmit = onSubmit
             self.onMoveUp = onMoveUp
@@ -154,7 +165,7 @@ struct BackspaceTextField: NSViewRepresentable {
 
         func controlTextDidChange(_ obj: Notification) {
             guard let textField = obj.object as? NSTextField else { return }
-            textBinding.wrappedValue = textField.stringValue
+            onTextChange(textField.stringValue)
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {

@@ -5,11 +5,14 @@ struct StickyNoteView: View {
     @Environment(\.colorScheme) var colorScheme
 
     let stickyID: UUID
+    /// Fires only when this sticky changes (see StickyStore.observer(for:))
+    @ObservedObject var observer: NoteObserver
 
     @State private var showSettings = false
     @State private var stickyWindow: NSWindow?
-    @State private var listContentHeight: CGFloat = 0
-    @State private var listViewportHeight: CGFloat = 0
+    /// The list's size, kept for the green button only. A plain box, not
+    /// view state, so scrolling and typing don't redraw the note to store it.
+    @State private var listSize = ListSize()
     @State private var zoomCoordinator: WindowZoomCoordinator?
 
     private let minimizedHeight = MinimizeGeometry.collapsedHeight
@@ -57,8 +60,8 @@ struct StickyNoteView: View {
                         colorScheme: colorScheme,
                         onTaskCompleted: { taskID in handleTaskCompletion(taskID: taskID) },
                         onMetrics: { content, viewport in
-                            listContentHeight = content
-                            listViewportHeight = viewport
+                            listSize.content = content
+                            listSize.viewport = viewport
                         }
                     )
                     Spacer(minLength: 0)
@@ -133,10 +136,10 @@ struct StickyNoteView: View {
     private func fitWindowToContent() {
         guard let window = stickyWindow,
               !sticky.wrappedValue.isMinimized,
-              listViewportHeight > 0, listContentHeight > 0 else { return }
+              listSize.viewport > 0, listSize.content > 0 else { return }
         // Growing or shrinking by the difference between content and viewport
         // makes the window exactly fit all tasks with no scroll and no slack.
-        let delta = listContentHeight - listViewportHeight
+        let delta = listSize.content - listSize.viewport
         guard abs(delta) > 1 else { return }
 
         var frame = window.frame
@@ -340,6 +343,12 @@ final class WindowReportingView: NSView {
         // Defer so callers can update SwiftUI state outside the view update
         DispatchQueue.main.async { [weak self] in self?.onWindow?(w) }
     }
+}
+
+/// The task list's full and visible heights, for fit to content
+final class ListSize {
+    var content: CGFloat = 0
+    var viewport: CGFloat = 0
 }
 
 // MARK: - Zoom button handler

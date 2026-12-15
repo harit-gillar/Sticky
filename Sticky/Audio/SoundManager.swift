@@ -68,8 +68,6 @@ class SoundManager: ObservableObject {
         UserDefaults.standard.string(forKey: "customSoundName") ?? "None"
     }
 
-    private var player: AVAudioPlayer?
-
     private init() {
         // Restore saved selection
         let savedKey = UserDefaults.standard.string(forKey: "selectedSound") ?? SoundEffect.confetti.rawValue
@@ -88,67 +86,30 @@ class SoundManager: ObservableObject {
         loadCurrentSound()
     }
 
+    /// Plays a ticked task's sound: the note's own, or the app's default. It
+    /// returns at once; the sound starts on a background queue.
     func playCompletionSound(sound: SoundEffect? = nil, volume: ConfettiVolume? = nil) {
         let effectiveSound = sound ?? selectedSound
-        guard effectiveSound != .none else { return }
+        guard effectiveSound != .none, let url = soundURL(for: effectiveSound) else { return }
         let vol = (volume ?? ConfettiSettings.shared.volume).volume
         guard vol > 0 else { return }
-
-        // If a specific sound is requested and differs from current, play it directly
-        if let sound = sound, sound != selectedSound {
-            if let url = soundURL(for: sound), let tempPlayer = try? AVAudioPlayer(contentsOf: url) {
-                tempPlayer.volume = vol
-                tempPlayer.play()
-                // Keep a strong reference so it doesn't get deallocated
-                self.player = tempPlayer
-            }
-            return
-        }
-
-        if let player = player {
-            if player.isPlaying {
-                player.stop()
-            }
-            player.currentTime = 0
-            player.volume = vol
-            player.play()
-        }
+        SoundPlayers.shared.play(url, volume: vol)
     }
 
-    /// Preview a specific sound effect
+    /// Preview a specific sound effect, cutting off anything still playing
     func previewSound(_ sound: SoundEffect) {
-        let previousSound = selectedSound
-        let url = soundURL(for: sound)
-        if let url = url, let previewPlayer = try? AVAudioPlayer(contentsOf: url) {
-            // Stop current playback
-            player?.stop()
-            // Play preview
-            previewPlayer.volume = 0.7
-            previewPlayer.play()
-            // Keep reference so it doesn't get deallocated
-            player = previewPlayer
-            // Restore original sound after preview
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-                if self?.selectedSound == previousSound {
-                    self?.loadCurrentSound()
-                }
-            }
-        }
+        guard let url = soundURL(for: sound) else { return }
+        SoundPlayers.shared.play(url, volume: 0.7, stoppingOthers: true)
     }
 
+    /// Gets the default sound ready so the first tick plays without a wait
     private func loadCurrentSound() {
-        guard let url = soundURL(for: selectedSound) else {
-            player = nil
-            return
-        }
-
+        guard let url = soundURL(for: selectedSound) else { return }
         if selectedSound == .custom {
             // Start security-scoped access for sandboxed apps
             _ = url.startAccessingSecurityScopedResource()
         }
-
-        player = try? AVAudioPlayer(contentsOf: url)
-        player?.prepareToPlay()
+        SoundPlayers.shared.prepare(url)
     }
 
     private func soundURL(for sound: SoundEffect) -> URL? {
@@ -175,4 +136,49 @@ class SoundManager: ObservableObject {
         }
     }
 #endif
+}
+
+// MARK: - Players
+
+/// One ready player per sound file, used only on a background queue, so a
+/// tick never waits for audio on the main thread. Each file keeps its own
+/// player: a note with its own sound can't swap out the default one.
+final class SoundPlayers: @unchecked Sendable {
+    static let shared = SoundPlayers()
+
+    private let queue = DispatchQueue(label: "com.stickytodos.app.sound", qos: .userInteractive)
+    /// Only touched on `queue`
+    private var players: [URL: AVAudioPlayer] = [:]
+
+    init() {}
+
+    func prepare(_ url: URL) {
+        queue.async { _ = self.player(for: url) }
+    }
+
+    func play(_ url: URL, volume: Float, stoppingOthers: Bool = false) {
+        queue.async {
+            if stoppingOthers {
+                for (other, player) in self.players where other != url && player.isPlaying { player.stop() }
+            }
+            guard let player = self.player(for: url) else { return }
+            if player.isPlaying { player.stop() }
+            player.currentTime = 0
+            player.volume = volume
+            player.play()
+        }
+    }
+
+    /// The files that have a player ready (waits for queued work first)
+    var preparedFiles: Set<URL> {
+        queue.sync { Set(players.keys) }
+    }
+
+    private func player(for url: URL) -> AVAudioPlayer? {
+        if let existing = players[url] { return existing }
+        guard let player = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        player.prepareToPlay()
+        players[url] = player
+        return player
+    }
 }

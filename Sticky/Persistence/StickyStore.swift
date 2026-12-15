@@ -18,13 +18,70 @@ struct NotesLoadProblem {
     let reason: String
 }
 
+/// One per sticky. A sticky's window watches only its own note, so typing in
+/// one sticky doesn't redraw the others.
+@MainActor
+final class NoteObserver: ObservableObject {}
+
+/// What the menu bar's Notes menu shows. Kept apart from the notes so typing
+/// a task doesn't rebuild the menu bar.
+@MainActor
+final class NotesMenuModel: ObservableObject {
+    struct Item: Identifiable, Equatable {
+        let id: UUID
+        let title: String
+        let remaining: Int
+        let total: Int
+    }
+
+    @Published private(set) var items: [Item] = []
+    private var pending: Task<Void, Never>?
+
+    static func items(for notes: [StickyNote]) -> [Item] {
+        notes.map { Item(id: $0.id, title: $0.title, remaining: $0.remainingCount, total: $0.totalCount) }
+    }
+
+    /// Notes added or removed show at once; renames and ticks wait for a
+    /// pause, so typing a title doesn't rebuild the menu on every letter.
+    func refresh(from notes: [StickyNote], immediately: Bool) {
+        let next = Self.items(for: notes)
+        guard next != items else {
+            pending?.cancel()
+            pending = nil
+            return
+        }
+        pending?.cancel()
+        if immediately {
+            pending = nil
+            items = next
+            return
+        }
+        pending = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.items = next
+            self.pending = nil
+        }
+    }
+}
+
 @MainActor
 class StickyStore: ObservableObject {
-    @Published var stickies: [StickyNote] = []
+    /// All notes. Changing one tells only that note's window (see
+    /// `observer(for:)`); the store itself announces only notes being added,
+    /// removed or reordered, plus `loadProblem`.
+    var stickies: [StickyNote] = [] {
+        didSet { announceChanges(from: oldValue) }
+    }
     /// Non-nil after launch if the notes file was unreadable. The app shows it once.
     @Published var loadProblem: NotesLoadProblem?
 
     let fileURL: URL
+    /// Titles and task counts for the Notes menu
+    let menu = NotesMenuModel()
+    private var noteObservers: [UUID: NoteObserver] = [:]
+    /// Set while saving a window's position, which nothing on screen shows
+    private var changingQuietly = false
     private var saveTask: Task<Void, Never>?
     private var dirtyIDs: Set<UUID> = []     // stickies queued for CloudKit push
     /// True only when the notes file was unreadable and couldn't be backed up
@@ -78,6 +135,9 @@ class StickyStore: ObservableObject {
                 savingBlocked = true
             }
         }
+
+        // Setting `stickies` inside init doesn't run its didSet
+        menu.refresh(from: stickies, immediately: true)
 
         // Kick off background CloudKit sync after a short delay
         Task {
@@ -255,11 +315,16 @@ class StickyStore: ObservableObject {
 
 #if os(macOS)
     func updateWindowFrame(for stickyID: UUID, frame: CGRect) {
-        if let index = stickies.firstIndex(where: { $0.id == stickyID }) {
-            stickies[index].windowFrame = CodableRect(from: frame)
-            markDirty(stickyID)
-            scheduleSave()
-        }
+        guard let index = stickies.firstIndex(where: { $0.id == stickyID }) else { return }
+        let rect = CodableRect(from: frame)
+        guard stickies[index].windowFrame != rect else { return }
+        // Nothing on screen shows the saved position, so moving a window
+        // redraws nothing: it's only written to disk.
+        changingQuietly = true
+        stickies[index].windowFrame = rect
+        changingQuietly = false
+        markDirty(stickyID)
+        scheduleSave()
     }
 #endif
 
@@ -290,6 +355,42 @@ class StickyStore: ObservableObject {
             }
         }
         if changed { saveToDisk() }
+    }
+
+    // MARK: - Change announcements
+
+    /// The object a sticky's window watches. Only changes to that sticky fire it.
+    func observer(for id: UUID) -> NoteObserver {
+        if let existing = noteObservers[id] { return existing }
+        let observer = NoteObserver()
+        noteObservers[id] = observer
+        return observer
+    }
+
+    private func announceChanges(from old: [StickyNote]) {
+        guard !changingQuietly else { return }
+        let reshaped = old.count != stickies.count || !zip(old, stickies).allSatisfy { $0.id == $1.id }
+        if reshaped {
+            objectWillChange.send()
+            let previous = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for note in stickies where previous[note.id] != note {
+                noteObservers[note.id]?.objectWillChange.send()
+            }
+            let remaining = Set(stickies.map(\.id))
+            for id in noteObservers.keys where !remaining.contains(id) {
+                noteObservers[id]?.objectWillChange.send()
+                noteObservers[id] = nil
+            }
+        } else {
+            for (before, after) in zip(old, stickies) where before != after {
+                noteObservers[after.id]?.objectWillChange.send()
+            }
+#if os(iOS)
+            // The iPhone views still watch the whole store
+            objectWillChange.send()
+#endif
+        }
+        menu.refresh(from: stickies, immediately: reshaped)
     }
 
     // MARK: - Persistence

@@ -17,6 +17,7 @@
 		A10203 /* StickyLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10203; };
 		A10204 /* ColorThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10204; };
 		A10205 /* ScrollMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10205; };
+		A10206 /* ResponsivenessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10206; };
 		A10004 /* TodoItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10004; };
 		A10005 /* StickyNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10005; };
 		A10006 /* StickyColorTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10006; };
@@ -87,6 +88,7 @@
 		B10203 /* StickyLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickyLinkTests.swift; sourceTree = "<group>"; };
 		B10204 /* ColorThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorThemeTests.swift; sourceTree = "<group>"; };
 		B10205 /* ScrollMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollMetricsTests.swift; sourceTree = "<group>"; };
+		B10206 /* ResponsivenessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponsivenessTests.swift; sourceTree = "<group>"; };
 		B10004 /* TodoItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoItem.swift; sourceTree = "<group>"; };
 		B10005 /* StickyNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickyNote.swift; sourceTree = "<group>"; };
 		B10006 /* StickyColorTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickyColorTheme.swift; sourceTree = "<group>"; };
@@ -316,6 +318,7 @@
 				B10203 /* StickyLinkTests.swift */,
 				B10204 /* ColorThemeTests.swift */,
 				B10205 /* ScrollMetricsTests.swift */,
+				B10206 /* ResponsivenessTests.swift */,
 			);
 			path = StickyTests;
 			sourceTree = "<group>";
@@ -542,6 +545,7 @@
 				A10203 /* StickyLinkTests.swift in Sources */,
 				A10204 /* ColorThemeTests.swift in Sources */,
 				A10205 /* ScrollMetricsTests.swift in Sources */,
+				A10206 /* ResponsivenessTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -667,7 +671,7 @@
 				CODE_SIGN_ENTITLEMENTS = Sticky/Sticky.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sticky/Info.plist;
@@ -677,7 +681,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stickytodos.app.dev;
 				PRODUCT_NAME = Sticky;
 				STICKY_DISPLAY_NAME = "Sticky Dev";
@@ -695,7 +699,7 @@
 				CODE_SIGN_ENTITLEMENTS = Sticky/Sticky.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sticky/Info.plist;
@@ -705,7 +709,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stickytodos.app;
 				PRODUCT_NAME = Sticky;
 				STICKY_DISPLAY_NAME = Sticky;
@@ -720,7 +724,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -733,7 +737,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.stickytodos.app.ios";
 				PRODUCT_NAME = "Sticky iOS";
 				SDKROOT = iphoneos;
@@ -750,7 +754,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -763,7 +767,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.stickytodos.app.ios";
 				PRODUCT_NAME = "Sticky iOS";
 				SDKROOT = iphoneos;
@@ -779,9 +783,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stickytodos.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -796,9 +800,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stickytodos.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

@@ -4,9 +4,18 @@ import SwiftUI
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowObserver: Any?
     private var configuredWindows: Set<ObjectIdentifier> = []
+    private var openedRestAtLaunch = false
 
     /// True while the app is only hosting unit tests: skip launch side effects
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    /// Opens every sticky that SwiftUI didn't, once, quickly one after another
+    @MainActor
+    private func openRestAtLaunch() {
+        guard !openedRestAtLaunch else { return }
+        openedRestAtLaunch = true
+        StickyWindows.shared.showAll(StickyStore.shared.stickies.map(\.id), stagger: 0.05, onlyClosed: true)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !Self.isRunningTests else { return }
@@ -16,10 +25,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = SoundManager.shared  // Force singleton init, which pre-loads the sound
         GlobalHotkeyManager.shared.register()
 
-        // SwiftUI opens (or restores) the first window itself; once it's up,
-        // open every other sticky. show() skips the ones already open.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            StickyWindows.shared.showAll(StickyStore.shared.stickies.map(\.id))
+        // SwiftUI opens (or restores) the first window itself. Restored
+        // windows all arrive together, so a beat after the first one is on
+        // screen, open every sticky still without a window. The 1.5 s timer
+        // is only a fallback in case no window ever shows.
+        StickyWindows.shared.onFirstWindow = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self?.openRestAtLaunch() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.openRestAtLaunch()
         }
 
         // If the notes file couldn't be read, say so once, after the stickies are up

@@ -9,8 +9,11 @@ struct TodoListView: View {
     var onMetrics: ((CGFloat, CGFloat) -> Void)? = nil
 
     @State private var focusToken: UUID?
-    @State private var contentHeight: CGFloat = 0
-    @State private var scrollOffset: CGFloat = 0
+    /// Only flips when tasks first slide under the title or come back out,
+    /// so scrolling doesn't redraw the list on every frame
+    @State private var canScrollUp = false
+    /// Last measured height of all tasks; a plain box so storing it redraws nothing
+    @State private var measured = MeasuredHeight()
 
     /// Hairline under the title once tasks have scrolled up beneath it
     private var scrollHintColor: Color {
@@ -20,21 +23,24 @@ struct TodoListView: View {
     var body: some View {
         GeometryReader { outer in
             let viewport = outer.size.height
-            let canScrollUp = scrollOffset > 4
 
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach($sticky.tasks) { $task in
+                        ForEach(sticky.tasks) { task in
                             TodoRowView(
-                                task: $task,
+                                task: task,
                                 colorTheme: sticky.colorTheme,
                                 colorScheme: colorScheme,
-                                onToggle: { taskID in
-                                    toggleTask(taskID)
+                                isFocusTarget: focusToken == task.id,
+                                onTextChange: { text in
+                                    setTitle(of: task.id, to: text)
                                 },
-                                onDelete: { taskID in
-                                    deleteAndFocusPrevious(taskID, proxy: proxy)
+                                onToggle: {
+                                    toggleTask(task.id)
+                                },
+                                onDelete: {
+                                    deleteAndFocusPrevious(task.id, proxy: proxy)
                                 },
                                 onSubmit: {
                                     addNewTaskAfter(task.id, proxy: proxy)
@@ -51,12 +57,13 @@ struct TodoListView: View {
                                 onMoveDown: {
                                     focusNextTask(from: task.id, proxy: proxy)
                                 },
-                                focusToken: focusToken,
                                 onFocusGranted: {
                                     // Clear the token so it doesn't re-fire on every SwiftUI update
                                     focusToken = nil
                                 }
                             )
+                            // Rows whose task, colours and focus are unchanged aren't redrawn
+                            .equatable()
                             .id(task.id)
                         }
                     }
@@ -74,12 +81,13 @@ struct TodoListView: View {
                 }
                 .coordinateSpace(name: "stickyScroll")
                 .onPreferenceChange(ScrollMetricsKey.self) { metrics in
-                    contentHeight = metrics.contentHeight
-                    scrollOffset = metrics.offset
+                    measured.height = metrics.contentHeight
+                    let up = metrics.offset > 4
+                    if up != canScrollUp { canScrollUp = up }
                     onMetrics?(metrics.contentHeight, viewport)
                 }
                 .onChange(of: viewport) { _, h in
-                    onMetrics?(contentHeight, h)
+                    onMetrics?(measured.height, h)
                 }
             }
             // Scroll hint: a hairline under the title while tasks sit beneath it.
@@ -101,7 +109,18 @@ struct TodoListView: View {
         if !wasCompleted {
             onTaskCompleted(taskID)
         }
-        sticky.applyAutoSort()
+        // Only the sorting moves; the tick itself shows at once
+        if sticky.autoSortCompleted {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                sticky.applyAutoSort()
+            }
+        }
+    }
+
+    private func setTitle(of taskID: UUID, to text: String) {
+        guard let index = sticky.tasks.firstIndex(where: { $0.id == taskID }),
+              sticky.tasks[index].title != text else { return }
+        sticky.tasks[index].title = text
     }
 
     // MARK: - Arrow Key Navigation
@@ -148,20 +167,10 @@ struct TodoListView: View {
             focusID = sticky.tasks[1].id
         }
 
-        // First focus the target, then delete after a beat
+        // Gone at once; the caret moves to the task before it
+        sticky.deleteTask(id: taskID)
         if let id = focusID {
             requestFocus(id, proxy: proxy, anchor: .center)
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            withAnimation(.easeOut(duration: 0.15)) {
-                sticky.deleteTask(id: taskID)
-            }
-            if let id = focusID {
-                DispatchQueue.main.async {
-                    proxy.scrollTo(id, anchor: .center)
-                }
-            }
         }
     }
 
@@ -178,6 +187,10 @@ struct TodoListView: View {
 }
 
 // MARK: - Scroll metrics
+
+final class MeasuredHeight {
+    var height: CGFloat = 0
+}
 
 struct ScrollMetrics: Equatable {
     var contentHeight: CGFloat = 0

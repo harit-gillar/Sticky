@@ -3,7 +3,10 @@ import SwiftUI
 @main
 struct StickyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var store = StickyStore.shared
+    // The app watches only the Notes menu's titles and counts, not every
+    // note, so typing doesn't rebuild the menu bar.
+    private let store = StickyStore.shared
+    @StateObject private var notesMenu = StickyStore.shared.menu
     @StateObject private var updater = Updater.shared
     @Environment(\.openWindow) var openWindow
 
@@ -32,8 +35,8 @@ struct StickyApp: App {
             }
 
             CommandMenu("Notes") {
-                ForEach(store.stickies) { sticky in
-                    Menu("\(sticky.title) — \(sticky.remainingCount)/\(sticky.totalCount)") {
+                ForEach(notesMenu.items) { sticky in
+                    Menu("\(sticky.title) — \(sticky.remaining)/\(sticky.total)") {
                         Button("Open") {
                             StickyWindows.shared.show(sticky.id)
                         }
@@ -258,7 +261,7 @@ struct StickyWindowRoot: View {
     var body: some View {
         Group {
             if let id = stickyID, store.sticky(for: id) != nil {
-                StickyNoteView(stickyID: id)
+                StickyNoteView(stickyID: id, observer: store.observer(for: id))
             } else {
                 // First launch, or a window whose sticky is gone (deleted, or
                 // restored by macOS from an older session)

@@ -8,19 +8,32 @@ enum NoteLayout {
     static let gap: CGFloat = 6
 }
 
-struct TodoRowView: View {
-    @Binding var task: TodoItem
+/// One task. It takes the task by value and only redraws when what it shows
+/// changes (see `==`), so typing in one task doesn't redraw the others. Its
+/// actions name the task by ID, never by position, so they stay right after
+/// tasks are added, removed or sorted.
+struct TodoRowView: View, Equatable {
+    let task: TodoItem
     let colorTheme: StickyColorTheme
     let colorScheme: ColorScheme
-    let onToggle: (UUID) -> Void
-    let onDelete: (UUID) -> Void
+    /// True while the list wants the caret put in this task
+    let isFocusTarget: Bool
+    let onTextChange: (String) -> Void
+    let onToggle: () -> Void
+    let onDelete: () -> Void
     let onSubmit: () -> Void
     let onCmdEnter: () -> Void
     let onBackspaceEmpty: () -> Void
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
-    let focusToken: UUID?
     let onFocusGranted: () -> Void
+
+    static func == (lhs: TodoRowView, rhs: TodoRowView) -> Bool {
+        lhs.task == rhs.task
+            && lhs.colorTheme == rhs.colorTheme
+            && lhs.colorScheme == rhs.colorScheme
+            && lhs.isFocusTarget == rhs.isFocusTarget
+    }
 
     @State private var isHovering = false
     @State private var optionDown = false
@@ -34,25 +47,27 @@ struct TodoRowView: View {
                 // Read the key at click time, so the action is right even if
                 // the picture had not caught up yet.
                 if NSEvent.modifierFlags.contains(.option) {
-                    deleteTask()
+                    onDelete()
                 } else {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        onToggle(task.id)
-                    }
+                    onToggle()
                 }
             }) {
                 Image(systemName: checkboxSymbol)
                     .font(.system(size: 16))
                     .foregroundStyle(checkboxColor)
                     .frame(width: NoteLayout.markColumn)
+                    // The tick shows the moment it's clicked, even while
+                    // sorted tasks slide into place
+                    .transaction { $0.animation = nil }
             }
             .buttonStyle(.plain)
             .help(showsDelete ? "Delete task" : "Hold ⌥ Option to delete")
-            .accessibilityAction(named: "Delete task") { deleteTask() }
+            .accessibilityAction(named: "Delete task") { onDelete() }
 
             // Task text — custom text field that detects backspace on empty
             BackspaceTextField(
-                text: $task.title,
+                text: task.title,
+                onTextChange: onTextChange,
                 placeholder: "New task...",
                 font: .systemFont(ofSize: 13),
                 textColor: NSColor(task.isCompleted
@@ -67,9 +82,9 @@ struct TodoRowView: View {
                 onCmdEnter: onCmdEnter,
                 onMoveUp: onMoveUp,
                 onMoveDown: onMoveDown,
-                // Only pass a non-nil token to THIS row when it's the intended focus target.
-                // Passing the raw global token to every row caused all rows to fight for focus.
-                focusToken: focusToken == task.id ? focusToken : nil,
+                // Only this row's own ID, and only while it's the focus target.
+                // Passing the list's token to every row made rows fight for focus.
+                focusToken: isFocusTarget ? task.id : nil,
                 onFocusGranted: onFocusGranted
             )
             .frame(maxWidth: .infinity, minHeight: 18)
@@ -109,13 +124,5 @@ struct TodoRowView: View {
         return task.isCompleted
             ? Color.green.opacity(0.8)
             : colorTheme.checkboxColor(for: colorScheme)
-    }
-
-    private func deleteTask() {
-        DispatchQueue.main.async {
-            withAnimation(.easeOut(duration: 0.15)) {
-                onDelete(task.id)
-            }
-        }
     }
 }
