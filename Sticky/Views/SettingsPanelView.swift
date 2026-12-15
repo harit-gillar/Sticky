@@ -10,15 +10,35 @@ struct SettingsPanelView: View {
     @StateObject private var soundManager = SoundManager.shared
     @State private var showCustomColorPicker = false
     @State private var customColor: Color = .yellow
+    /// The set whose swatches show while the note has a custom colour (a
+    /// preset note always shows its own set).
+    @State private var browsingSet: NoteColorSet = .pastel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             menuSection("Theme")
-            ForEach(PresetColor.allCases) { preset in
-                menuItem(
-                    preset.displayName,
-                    checked: { if case .preset(let c) = sticky.colorTheme { return c == preset }; return false }()
-                ) { sticky.colorTheme = .preset(preset) }
+            themeRow {
+                // The switch sets the width (a segmented control won't
+                // stretch on macOS) and the six swatches share it out.
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("", selection: Binding(
+                        get: { shownSet },
+                        set: { set in
+                            browsingSet = set
+                            // A preset note keeps its colour slot in the new set
+                            sticky.colorTheme = sticky.colorTheme.moved(to: set)
+                        }
+                    )) {
+                        ForEach(NoteColorSet.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    HStack(spacing: 6) {
+                        ForEach(PresetColor.allCases) { swatch($0) }
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
             }
             menuItem("Custom Colour...", checked: { if case .custom = sticky.colorTheme { return true }; return false }()) {
                 if case .custom(let hex) = sticky.colorTheme { customColor = Color(hex: hex) }
@@ -42,7 +62,7 @@ struct SettingsPanelView: View {
                     soundManager.previewSound(sound)
                 }
             }
-            menuItem("📁 Custom...", checked: sticky.soundEffect == .custom) {
+            menuItem("Custom...", checked: sticky.soundEffect == .custom) {
                 soundManager.importCustomSound()
                 if soundManager.selectedSound == .custom {
                     sticky.soundEffect = .custom
@@ -100,7 +120,7 @@ struct SettingsPanelView: View {
                     ForEach(ConfettiColorScheme.allCases) { Text($0.displayName).tag($0) }
                 }.pickerStyle(.menu).onChange(of: sticky.confettiColorScheme) { onTestConfetti() }
             }
-            menuItem("✦  Test Confetti") { onTestConfetti() }
+            menuItem("Test Confetti") { onTestConfetti() }
 
             menuDivider
 
@@ -156,9 +176,8 @@ struct SettingsPanelView: View {
 
     private func menuSection(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.secondary)
-            .textCase(.uppercase)
             .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, 2)
@@ -213,15 +232,59 @@ struct SettingsPanelView: View {
         menuItem(label, checked: checked, disabled: disabled, trailing: Optional<() -> EmptyView>.none, action: action)
     }
 
+    // MARK: - Theme
+
+    private var shownSet: NoteColorSet {
+        sticky.colorTheme.colorSet ?? browsingSet
+    }
+
+    /// A row lined up with the menu item text (20px checkmark column + 6px padding)
+    private func themeRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(.leading, 26)
+            .padding(.trailing, 6)
+            .padding(.vertical, 3)
+    }
+
+    private func swatch(_ preset: PresetColor) -> some View {
+        let set = shownSet
+        let theme = StickyColorTheme.preset(preset, set: set)
+        let isSelected = sticky.colorTheme == theme
+        let name = preset.displayName(in: set)
+        return Button {
+            sticky.colorTheme = theme
+        } label: {
+            RoundedRectangle(cornerRadius: 5)
+                .fill(preset.background(in: set, for: colorScheme))
+                .frame(minWidth: 24, maxWidth: .infinity, minHeight: 24, maxHeight: 24)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5)
+                        .strokeBorder(Color.primary.opacity(isSelected ? 0.55 : 0.15), lineWidth: 1)
+                )
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.textColor(for: colorScheme))
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
     @ViewBuilder
     private func confettiPickerRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 0) {
             // Align with menu item text (20px checkmark column + 6px padding)
             Spacer().frame(width: 26)
             Text(label)
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-                .frame(width: 50, alignment: .leading)
+                .frame(width: 56, alignment: .leading)
             content()
             Spacer().frame(width: 6)
         }
@@ -234,7 +297,8 @@ struct SettingsPanelView: View {
             Text("Choose Custom Colour").font(.headline)
             ColorPicker("Colour", selection: $customColor, supportsOpacity: false).labelsHidden()
             RoundedRectangle(cornerRadius: 8).fill(customColor)
-                .frame(width: 120, height: 60).shadow(radius: 2)
+                .frame(width: 120, height: 60)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15), lineWidth: 1))
             HStack {
                 Button("Cancel") { showCustomColorPicker = false }.keyboardShortcut(.cancelAction)
                 Button("Apply") {

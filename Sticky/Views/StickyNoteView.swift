@@ -29,18 +29,22 @@ struct StickyNoteView: View {
                 note.colorTheme.headerColor(for: colorScheme)
                     .frame(height: 2)
 
-                HStack(spacing: 4) {
+                // The fold arrow sits in the tasks' tick column and the title
+                // starts where the task text starts.
+                HStack(spacing: NoteLayout.gap) {
                     Button(action: toggleMinimize) {
                         Image(systemName: note.isMinimized ? "chevron.right" : "chevron.down")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(note.colorTheme.textColor(for: colorScheme).opacity(0.45))
+                            .frame(width: NoteLayout.markColumn, height: NoteLayout.markColumn)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(.leading, 10)
+                    .padding(.leading, NoteLayout.inset)
 
                     TextField("Title", text: sticky.title)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(note.colorTheme.textColor(for: colorScheme))
                         .padding(.top, 8)
                         .padding(.bottom, 4)

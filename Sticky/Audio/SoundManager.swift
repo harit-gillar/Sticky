@@ -19,14 +19,14 @@ enum SoundEffect: String, CaseIterable, Identifiable, Codable, Hashable {
     var displayName: String {
         switch self {
         case .none: return "None"
-        case .confetti: return "🎉 Confetti"
-        case .yay: return "🥳 Yay"
-        case .yippie: return "🎊 Yippie"
-        case .catLaugh: return "😹 Cat Laugh"
-        case .applePay: return "💳 Apple Pay"
-        case .rizz: return "😎 Rizz"
-        case .clickNice: return "👆 Click, Nice"
-        case .custom: return "📁 Custom..."
+        case .confetti: return "Confetti"
+        case .yay: return "Yay"
+        case .yippie: return "Yippie"
+        case .catLaugh: return "Cat Laugh"
+        case .applePay: return "Apple Pay"
+        case .rizz: return "Rizz"
+        case .clickNice: return "Click, Nice"
+        case .custom: return "Custom..."
         }
     }
 

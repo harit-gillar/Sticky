@@ -32,6 +32,7 @@ If you're on v1.2 or older, download v1.3.0 by hand once. On first launch it cop
 - Right-click anywhere on a sticky to open its settings
 - Duplicate a sticky from its settings menu
 - `⌘N` for a new sticky, `⇧⌘O` to lay them all out side by side
+- The green button resizes a sticky to fit its tasks
 - `⌥⇧S` to hide or show every sticky, from anywhere on your Mac
 
 ### Tasks
@@ -39,6 +40,7 @@ If you're on v1.2 or older, download v1.3.0 by hand once. On first launch it cop
 - `⇧Enter` for a line break, for the longer to-dos
 - `⌘Enter` or the checkbox to tick it off
 - `Backspace` on an empty task deletes it
+- Hold `⌥` over a task and its checkbox turns into a ×: click to delete
 - Drag to reorder
 - Optionally sink finished tasks to the bottom
 - Long tasks wrap instead of getting cut off
@@ -61,7 +63,7 @@ Confetti, Yay, Yippie, Cat Laugh, Apple Pay, Rizz or Click Nice. Or import your 
 
 ### Per-sticky settings
 Every sticky gets its own:
-- Colour (6 presets, or pick any colour you like)
+- Colour: four sets of six (Pastel, Classic, Paper and Earth), or pick any colour you like
 - Sound
 - Confetti style, size, amount, gravity, volume and colour
 - Always on top toggle
@@ -121,6 +123,7 @@ Paste a webhook URL into Settings → Zapier Integration and every ticked-off ta
 | `⇧Enter` | Line break inside a task |
 | `⌘Enter` | Tick a task off |
 | `Backspace` | Delete an empty task |
+| `⌥` click a checkbox | Delete a task |
 | `⌘Q` | Quit |
 
 ---

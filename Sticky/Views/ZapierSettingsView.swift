@@ -30,10 +30,10 @@ struct ZapierSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Zapier Integration")
-                .font(.title2.bold())
+                .font(.system(size: 16, weight: .bold))
 
             Text("Connect Sticky to hundreds of apps via Zapier webhooks.")
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             Toggle("Enable Zapier Integration", isOn: $isEnabled)
@@ -43,7 +43,7 @@ struct ZapierSettingsView: View {
                     Text("How to set up:")
                         .font(.subheadline.bold())
                     Text("1. Create a Zap on zapier.com\n2. Choose \"Webhooks by Zapier\" → \"Catch Hook\" as trigger\n3. Copy the webhook URL and paste it below")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
 
                     Divider()
@@ -117,7 +117,7 @@ struct ZapierSettingsView: View {
                             Image(systemName: passed ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .foregroundStyle(passed ? .green : .red)
                             Text(passed ? "OK" : "Fail")
-                                .font(.caption)
+                                .font(.subheadline)
                         }
                         .frame(width: 50)
                     case .untested:

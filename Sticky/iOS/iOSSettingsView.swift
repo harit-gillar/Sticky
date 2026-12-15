@@ -4,24 +4,41 @@ struct iOSSettingsView: View {
     @Binding var sticky: StickyNote
     @EnvironmentObject var store: StickyStore
     @Environment(\.dismiss) var dismiss
+    /// The set whose colours show while the note has a custom colour
+    @State private var browsingSet: NoteColorSet = .pastel
+
+    private var shownSet: NoteColorSet {
+        sticky.colorTheme.colorSet ?? browsingSet
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 // MARK: Theme
                 Section("Theme") {
+                    Picker("Set", selection: Binding(
+                        get: { shownSet },
+                        set: { set in
+                            browsingSet = set
+                            sticky.colorTheme = sticky.colorTheme.moved(to: set)
+                        }
+                    )) {
+                        ForEach(NoteColorSet.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
                     ForEach(PresetColor.allCases) { preset in
                         Button {
-                            sticky.colorTheme = .preset(preset)
+                            sticky.colorTheme = .preset(preset, set: shownSet)
                         } label: {
                             HStack(spacing: 12) {
                                 RoundedRectangle(cornerRadius: 6)
-                                    .fill(preset.lightBackground)
+                                    .fill(preset.lightBackground(in: shownSet))
                                     .frame(width: 28, height: 28)
-                                Text(preset.displayName)
+                                Text(preset.displayName(in: shownSet))
                                     .foregroundStyle(.primary)
                                 Spacer()
-                                if case .preset(let c) = sticky.colorTheme, c == preset {
+                                if sticky.colorTheme == .preset(preset, set: shownSet) {
                                     Image(systemName: "checkmark")
                                         .foregroundStyle(.blue)
                                 }

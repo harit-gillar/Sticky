@@ -59,9 +59,9 @@ struct BackspaceTextField: NSViewRepresentable {
         textField.isBordered = false
         textField.drawsBackground = false
         textField.focusRingType = .none
-        // Char wrapping so long unbroken tokens (e.g. URLs) wrap instead of
-        // clipping off the right edge when the window is narrow.
-        textField.lineBreakMode = .byCharWrapping
+        // Break lines between words. A single token longer than the line
+        // (e.g. a URL) still breaks mid-token rather than clipping.
+        textField.lineBreakMode = .byWordWrapping
         textField.cell?.wraps = true
         textField.cell?.isScrollable = false
         textField.maximumNumberOfLines = 0
@@ -106,7 +106,7 @@ struct BackspaceTextField: NSViewRepresentable {
         guard let width = proposal.width, width.isFinite, width > 1 else { return nil }
         let measured = text.isEmpty ? " " : text
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byCharWrapping
+        paragraph.lineBreakMode = .byWordWrapping
         let attributed = NSAttributedString(
             string: measured,
             attributes: [.font: font, .paragraphStyle: paragraph]

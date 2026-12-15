@@ -12,15 +12,15 @@ struct TodoListView: View {
     @State private var contentHeight: CGFloat = 0
     @State private var scrollOffset: CGFloat = 0
 
-    private var fadeColor: Color {
-        sticky.colorTheme.backgroundColor(for: colorScheme)
+    /// Hairline under the title once tasks have scrolled up beneath it
+    private var scrollHintColor: Color {
+        sticky.colorTheme.textColor(for: colorScheme).opacity(0.15)
     }
 
     var body: some View {
         GeometryReader { outer in
             let viewport = outer.size.height
             let canScrollUp = scrollOffset > 4
-            let canScrollDown = contentHeight - scrollOffset - viewport > 4
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -82,22 +82,13 @@ struct TodoListView: View {
                     onMetrics?(contentHeight, h)
                 }
             }
-            // Fade hints: signal there's more content above / below the fold.
+            // Scroll hint: a hairline under the title while tasks sit beneath it.
+            // (The bottom of the list is the window's own edge, so it needs none.)
             .overlay(alignment: .top) {
-                LinearGradient(colors: [fadeColor, fadeColor.opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 20)
+                scrollHintColor
+                    .frame(height: 1)
                     .allowsHitTesting(false)
                     .opacity(canScrollUp ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: canScrollUp)
-            }
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [fadeColor.opacity(0), fadeColor],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 24)
-                    .allowsHitTesting(false)
-                    .opacity(canScrollDown ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: canScrollDown)
             }
         }
     }
@@ -188,14 +179,17 @@ struct TodoListView: View {
 
 // MARK: - Scroll metrics
 
-private struct ScrollMetrics: Equatable {
+struct ScrollMetrics: Equatable {
     var contentHeight: CGFloat = 0
     var offset: CGFloat = 0
 }
 
-private struct ScrollMetricsKey: PreferenceKey {
+struct ScrollMetricsKey: PreferenceKey {
     static var defaultValue = ScrollMetrics()
     static func reduce(value: inout ScrollMetrics, nextValue: () -> ScrollMetrics) {
-        value = nextValue()
+        // Views that measure nothing report the empty default; letting that
+        // win wiped out the real measurement, so only a real one replaces it.
+        let next = nextValue()
+        if next.contentHeight > 0 { value = next }
     }
 }

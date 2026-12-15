@@ -1,5 +1,13 @@
 import SwiftUI
 
+/// The left edge every row of a note shares: a narrow column for the mark (a
+/// task's tick, the title's fold arrow), then the text.
+enum NoteLayout {
+    static let inset: CGFloat = 12
+    static let markColumn: CGFloat = 18
+    static let gap: CGFloat = 6
+}
+
 struct TodoRowView: View {
     @Binding var task: TodoItem
     let colorTheme: StickyColorTheme
@@ -15,24 +23,32 @@ struct TodoRowView: View {
     let onFocusGranted: () -> Void
 
     @State private var isHovering = false
+    @State private var optionDown = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            // Checkbox
+        HStack(alignment: .top, spacing: NoteLayout.gap) {
+            // Checkbox. While the pointer is on the row and ⌥ Option is held it
+            // becomes the delete ×, so delete needs no space of its own and the
+            // row never changes shape on hover.
             Button(action: {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    onToggle(task.id)
+                // Read the key at click time, so the action is right even if
+                // the picture had not caught up yet.
+                if NSEvent.modifierFlags.contains(.option) {
+                    deleteTask()
+                } else {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        onToggle(task.id)
+                    }
                 }
             }) {
-                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                Image(systemName: checkboxSymbol)
                     .font(.system(size: 16))
-                    .foregroundStyle(
-                        task.isCompleted
-                            ? Color.green.opacity(0.8)
-                            : colorTheme.checkboxColor(for: colorScheme)
-                    )
+                    .foregroundStyle(checkboxColor)
+                    .frame(width: NoteLayout.markColumn)
             }
             .buttonStyle(.plain)
+            .help(showsDelete ? "Delete task" : "Hold ⌥ Option to delete")
+            .accessibilityAction(named: "Delete task") { deleteTask() }
 
             // Task text — custom text field that detects backspace on empty
             BackspaceTextField(
@@ -57,30 +73,49 @@ struct TodoRowView: View {
                 onFocusGranted: onFocusGranted
             )
             .frame(maxWidth: .infinity, minHeight: 18)
-
-            // Delete button (visible on hover)
-            if isHovering {
-                Button(action: {
-                    DispatchQueue.main.async {
-                        withAnimation(.easeOut(duration: 0.15)) {
-                            onDelete(task.id)
-                        }
-                    }
-                }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(colorTheme.secondaryTextColor(for: colorScheme))
-                        .frame(width: 16, height: 16)
-                }
-                .buttonStyle(.plain)
-                .help("Delete task")
-            }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, NoteLayout.inset)
         .padding(.vertical, 3)
         .contentShape(Rectangle())
         .onHover { hovering in
             isHovering = hovering
+        }
+        // Watch ⌥ Option only while the pointer is on this row. Asking the
+        // system directly works whether or not Sticky is the active app, which
+        // a key event monitor would not for a floating sticky.
+        .task(id: isHovering) {
+            guard isHovering else {
+                optionDown = false
+                return
+            }
+            while !Task.isCancelled {
+                let down = NSEvent.modifierFlags.contains(.option)
+                if down != optionDown { optionDown = down }
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+        }
+    }
+
+    /// The tick shows as a delete × while the row is hovered with ⌥ Option held.
+    private var showsDelete: Bool { isHovering && optionDown }
+
+    private var checkboxSymbol: String {
+        if showsDelete { return "xmark.circle.fill" }
+        return task.isCompleted ? "checkmark.circle.fill" : "circle"
+    }
+
+    private var checkboxColor: Color {
+        if showsDelete { return Color.red.opacity(0.85) }
+        return task.isCompleted
+            ? Color.green.opacity(0.8)
+            : colorTheme.checkboxColor(for: colorScheme)
+    }
+
+    private func deleteTask() {
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.15)) {
+                onDelete(task.id)
+            }
         }
     }
 }
